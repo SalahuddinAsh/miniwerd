@@ -246,10 +246,10 @@ function renderQuizSession() {
     </div>
     <div class="quiz-flip-card" id="quiz-flip-card">
       ${s.flipped
-        ? `<span class="qf-answer-label">الإجابة</span>${renderWordsHtml(card.text, [], false)}`
+        ? `<span class="qf-answer-label">الإجابة</span><div class="qf-content">${renderWordsHtml(card.text, [], false)}</div>`
         : (card.hiddenWords && card.hiddenWords.length > 0
-            ? `<span class="qf-answer-label">اضغط للكشف</span>${renderWordsHtml(card.text, card.hiddenWords, false)}`
-            : `<span class="qf-answer-label">اضغط للكشف</span>${Flashcards.surahLabel(card)}`)}
+            ? `<span class="qf-answer-label">اضغط للكشف</span><div class="qf-content">${renderWordsHtml(card.text, card.hiddenWords, false)}</div>`
+            : `<span class="qf-answer-label">اضغط للكشف</span><div class="qf-content">${Flashcards.surahLabel(card)}</div>`)}
     </div>
     <div class="quiz-answer-buttons">
       <button class="qab-wrong" id="qab-wrong">لم أعرفها</button>

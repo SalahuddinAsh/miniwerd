@@ -91,6 +91,17 @@ body {
   color: #fff;
 }
 
+.header-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.header-action-btn {
+  font-size: 1.1rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
 .backup-actions {
   display: flex;
   gap: 6px;
@@ -150,13 +161,6 @@ main.tab-panel.active {
 .daily-target-box .dt-label { font-size: 0.8rem; color: var(--text-muted); }
 .daily-target-box.done { border: 2px solid var(--success); }
 
-.progress-card {
-  background: var(--surface);
-  border-radius: 14px;
-  padding: 16px;
-  box-shadow: var(--shadow);
-}
-
 .progress-card .pc-header {
   display: flex;
   justify-content: space-between;
@@ -214,32 +218,6 @@ main.tab-panel.active {
 
 .hijri-box .hb-day { font-size: 1.6rem; font-weight: bold; color: var(--primary); }
 .hijri-box .hb-month-year { font-size: 0.85rem; color: var(--text-muted); }
-
-.streak-card {
-  background: var(--surface);
-  border-radius: 14px;
-  padding: 16px;
-  box-shadow: var(--shadow);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  justify-content: center;
-}
-
-.streak-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.9rem;
-}
-
-.streak-chip {
-  background: var(--chip-bg);
-  border-radius: 12px;
-  padding: 3px 10px;
-  margin-inline-start: 6px;
-  font-size: 0.85rem;
-}
 
 .entry-header, .log-history-header, .calendar-header {
   display: flex;
@@ -455,23 +433,25 @@ label {
   padding: 0;
 }
 
-.flashcards-toolbar, .flashcards-filters {
+.flashcards-filters {
   display: flex;
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: space-between;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
 }
 
-.flashcards-filters { background: transparent; box-shadow: none; padding: 0; justify-content: space-between; }
-
 .flashcards-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 16px;
 }
 
 .fc-group-title {
+  grid-column: 1 / -1;
   font-weight: bold;
   color: var(--primary);
   margin: 6px 0 -4px;
@@ -479,35 +459,72 @@ label {
 }
 
 .fc-card {
+  position: relative;
+  aspect-ratio: 3 / 4;
   background: var(--surface);
-  border-radius: 12px;
-  padding: 14px;
-  box-shadow: var(--shadow);
+  border-radius: 16px;
+  padding: 14px 10px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+  border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.fc-card-top {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.fc-surah-label { font-weight: bold; font-size: 0.9rem; color: var(--primary); }
-.fc-actions { display: flex; gap: 4px; }
-.fc-actions button { background: transparent; border: none; cursor: pointer; font-size: 1rem; color: var(--text-muted); }
+.fc-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.16);
+}
+
+.fc-actions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fc-actions button {
+  position: absolute;
+  pointer-events: auto;
+  background: var(--surface);
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+}
+
 .fc-actions button.active { color: var(--warn); }
+.fc-actions [data-fav] { top: 6px; left: 6px; }
+.fc-actions [data-archive] { top: 6px; right: 6px; }
+.fc-actions [data-delete] { bottom: 6px; right: 6px; }
+
+.fc-surah-label {
+  font-weight: bold;
+  font-size: 0.8rem;
+  color: var(--primary);
+  text-align: center;
+  margin-top: 22px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  width: 100%;
+}
 
 .fc-text {
-  font-size: 1.1rem;
-  line-height: 1.9;
-  text-align: right;
-}
-
-.fc-weight {
-  font-size: 0.72rem;
-  color: var(--text-muted);
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  text-align: center;
+  padding-top: 8px;
 }
 
 .empty-state {
@@ -554,8 +571,36 @@ label {
 .modal-body { padding: 16px 20px; display: flex; flex-direction: column; }
 .modal-footer { padding: 16px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; }
 
-.ayah-range-row, .khatma-row { display: flex; gap: 12px; }
-.ayah-range-row label, .khatma-row label { flex: 1; }
+.khatma-row { display: flex; gap: 12px; }
+.khatma-row label { flex: 1; }
+
+.ayah-range-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--chip-bg);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.stepper-buttons { display: flex; gap: 6px; }
+
+.stepper-btn {
+  border: 1px solid var(--border);
+  font-size: 1.1rem;
+  line-height: 1;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.stepper-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .khatma-summary {
   font-size: 0.85rem;
@@ -611,10 +656,13 @@ label {
 .quiz-flip-card {
   width: 100%;
   min-height: 200px;
+  max-height: 50vh;
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 24px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   font-size: 1.3rem;
@@ -623,6 +671,7 @@ label {
   background: var(--bg);
   margin-bottom: 16px;
   position: relative;
+  box-sizing: border-box;
 }
 
 .quiz-flip-card .qf-answer-label {
@@ -631,6 +680,14 @@ label {
   right: 12px;
   font-size: 0.75rem;
   color: var(--text-muted);
+}
+
+.quiz-flip-card .qf-content {
+  width: 100%;
+  text-align: center;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .quiz-answer-buttons {
@@ -749,10 +806,13 @@ label {
   border: 1px dashed var(--border);
   border-radius: 10px;
   min-height: 44px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .word-preview:empty::before {
-  content: 'اختر آية أو اكتب نصاً لعرض الكلمات هنا';
+  content: 'اختر آية أو ابحث عن نص لعرض الكلمات هنا';
   color: var(--text-muted);
   font-size: 0.85rem;
 }
@@ -765,7 +825,9 @@ label {
 
 .word-token:hover { background: var(--chip-bg); }
 
-.word-hidden {
-  color: transparent;
+.word-hidden-text { color: transparent; }
+
+.word-hidden-run {
   border-bottom: 2px solid var(--text-muted);
+  padding-bottom: 1px;
 }

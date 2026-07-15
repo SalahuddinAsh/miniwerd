@@ -64,16 +64,32 @@ function splitWords(text) {
 }
 
 // Renders `text` as word spans; indices in hiddenIndices are blanked (underline).
-// interactive=true adds data-word-idx + cursor so a click handler can toggle them.
+// interactive=true adds data-word-idx + cursor so a click/drag handler can toggle them.
+// Consecutive hidden words are grouped under one wrapper element so the underline is a
+// single continuous border, instead of relying on adjacent elements' borders touching
+// (which browsers render as visually separate segments regardless of spacing/radius).
 function renderWordsHtml(text, hiddenIndices, interactive) {
   const words = splitWords(text || '');
   const hiddenSet = new Set(hiddenIndices || []);
-  return words.map((w, i) => {
-    const hidden = hiddenSet.has(i);
-    const cls = 'word-token' + (hidden ? ' word-hidden' : '');
-    const attr = interactive ? ` data-word-idx="${i}"` : '';
-    return `<span class="${cls}"${attr}>${escapeHtml(w)}</span>`;
-  }).join(' ');
+  const attrFor = (i) => interactive ? ` data-word-idx="${i}"` : '';
+  const spaceFor = (i) => i === words.length - 1 ? '' : ' ';
+
+  let html = '';
+  let i = 0;
+  while (i < words.length) {
+    if (!hiddenSet.has(i)) {
+      html += `<span class="word-token"${attrFor(i)}>${escapeHtml(words[i])}</span>${spaceFor(i)}`;
+      i++;
+      continue;
+    }
+    let run = '';
+    while (i < words.length && hiddenSet.has(i)) {
+      run += `<span class="word-token word-hidden-text"${attrFor(i)}>${escapeHtml(words[i])}</span>${spaceFor(i)}`;
+      i++;
+    }
+    html += `<span class="word-hidden-run">${run}</span>`;
+  }
+  return html;
 }
 
 function renderFlashcardsList() {
@@ -86,7 +102,6 @@ function renderFlashcardsList() {
     return;
   }
 
-  const weights = Store.getCardWeights();
   let html = '';
 
   if (Flashcards.groupBy === 'surah') {
@@ -97,10 +112,10 @@ function renderFlashcardsList() {
         const s = SURAHS[currentSurah - 1];
         html += `<div class="fc-group-title">${s ? s.nameAr : currentSurah}</div>`;
       }
-      html += renderCardHtml(c, weights);
+      html += renderCardHtml(c);
     }
   } else {
-    for (const c of cards) html += renderCardHtml(c, weights);
+    for (const c of cards) html += renderCardHtml(c);
   }
 
   container.innerHTML = html;
@@ -115,20 +130,22 @@ function renderFlashcardsList() {
     }));
 }
 
-function renderCardHtml(c, weights) {
-  const w = weights[c.id] ?? 1.0;
+function firstNWordsPreview(text, n) {
+  const words = splitWords(text);
+  const preview = words.slice(0, n).join(' ');
+  return words.length > n ? `${preview} …` : preview;
+}
+
+function renderCardHtml(c) {
   return `
     <div class="fc-card">
-      <div class="fc-card-top">
-        <span class="fc-surah-label">${Flashcards.surahLabel(c)}</span>
-        <div class="fc-actions">
-          <button data-fav="${c.id}" class="${c.favorite ? 'active' : ''}" title="مفضلة">${c.favorite ? '★' : '☆'}</button>
-          <button data-archive="${c.id}" title="أرشفة">${c.archived ? '📤' : '🗄️'}</button>
-          <button data-delete="${c.id}" title="حذف">🗑️</button>
-        </div>
+      <div class="fc-actions">
+        <button data-fav="${c.id}" class="${c.favorite ? 'active' : ''}" title="مفضلة">${c.favorite ? '★' : '☆'}</button>
+        <button data-archive="${c.id}" title="أرشفة">${c.archived ? '📤' : '🗄️'}</button>
+        <button data-delete="${c.id}" title="حذف">🗑️</button>
       </div>
-      <div class="fc-text">${renderWordsHtml(c.text, c.hiddenWords, false)}</div>
-      <div class="fc-weight">وزن المراجعة: ${w.toFixed(2)}</div>
+      <div class="fc-surah-label">${Flashcards.surahLabel(c)}</div>
+      <div class="fc-text">${escapeHtml(firstNWordsPreview(c.text, 4))}</div>
     </div>`;
 }
 

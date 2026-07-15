@@ -1,12 +1,11 @@
 // New-flashcard modal: searchable surah/ayah pickers, full-text ayah search,
-// auto-filled text, and click-to-blur word tokens (word-hiding memorization aid).
+// auto-filled text, +/- range stepper, and click/drag-to-blur word tokens.
 let ceSelectedSurah = null;
 let ceSelectedAyahFrom = null;
 let ceSelectedAyahTo = null;
 let ceHiddenWords = new Set();
 let ceSurahMatches = [];
 let ceAyahFromMatches = [];
-let ceAyahToMatches = [];
 
 function ceResetState() {
   ceSelectedSurah = null;
@@ -57,30 +56,69 @@ function ceSelectSurah(num) {
   ceCloseResults(document.getElementById('card-surah-results'));
 
   const fromInput = document.getElementById('card-ayah-from-search');
-  const toInput = document.getElementById('card-ayah-to-search');
   fromInput.disabled = false;
-  toInput.disabled = false;
   fromInput.value = '';
-  toInput.value = '';
+  ceUpdateRangeStepper();
 }
 
-function ceRenderAyahResults(which) {
-  const matches = which === 'from' ? ceAyahFromMatches : ceAyahToMatches;
-  const box = document.getElementById(`card-ayah-${which}-results`);
-  box.innerHTML = matches.map(n => `<div class="combo-result-item" data-ayah-num="${n}">${n}</div>`).join('');
+function ceRenderAyahResults() {
+  const box = document.getElementById('card-ayah-from-results');
+  box.innerHTML = ceAyahFromMatches.map(n => `<div class="combo-result-item" data-ayah-num="${n}">${n}</div>`).join('');
   box.querySelectorAll('[data-ayah-num]').forEach(el => {
     el.addEventListener('mousedown', (e) => {
       e.preventDefault();
-      ceSelectAyah(which, Number(el.dataset.ayahNum));
+      ceSelectAyahFrom(Number(el.dataset.ayahNum));
     });
   });
 }
 
-function ceSelectAyah(which, num) {
-  const input = document.getElementById(`card-ayah-${which}-search`);
-  input.value = String(num);
-  ceCloseResults(document.getElementById(`card-ayah-${which}-results`));
-  if (which === 'from') ceSelectedAyahFrom = num; else ceSelectedAyahTo = num;
+function ceSelectAyahFrom(num) {
+  document.getElementById('card-ayah-from-search').value = String(num);
+  ceCloseResults(document.getElementById('card-ayah-from-results'));
+  ceSelectedAyahFrom = num;
+  ceSelectedAyahTo = null;
+  ceUpdateRangeStepper();
+  ceUpdateTextFromSelection();
+}
+
+// +/- stepper: extends/shrinks the range by one ayah at a time instead of a second dropdown.
+function ceUpdateRangeStepper() {
+  const label = document.getElementById('card-ayah-range-label');
+  const minusBtn = document.getElementById('card-ayah-minus-btn');
+  const plusBtn = document.getElementById('card-ayah-plus-btn');
+  const s = ceSelectedSurah ? SURAHS[ceSelectedSurah - 1] : null;
+
+  if (!ceSelectedAyahFrom || !s) {
+    label.textContent = '—';
+    minusBtn.disabled = true;
+    plusBtn.disabled = true;
+    return;
+  }
+
+  const to = ceSelectedAyahTo || ceSelectedAyahFrom;
+  label.textContent = to === ceSelectedAyahFrom
+    ? toArabicDigits(ceSelectedAyahFrom)
+    : `${toArabicDigits(ceSelectedAyahFrom)} - ${toArabicDigits(to)}`;
+
+  minusBtn.disabled = to <= ceSelectedAyahFrom;
+  plusBtn.disabled = to >= s.ayahCount;
+}
+
+function ceIncrementRange() {
+  const s = SURAHS[ceSelectedSurah - 1];
+  const current = ceSelectedAyahTo || ceSelectedAyahFrom;
+  if (current >= s.ayahCount) return;
+  ceSelectedAyahTo = current + 1;
+  ceUpdateRangeStepper();
+  ceUpdateTextFromSelection();
+}
+
+function ceDecrementRange() {
+  const current = ceSelectedAyahTo || ceSelectedAyahFrom;
+  if (current <= ceSelectedAyahFrom) return;
+  const next = current - 1;
+  ceSelectedAyahTo = next === ceSelectedAyahFrom ? null : next;
+  ceUpdateRangeStepper();
   ceUpdateTextFromSelection();
 }
 
@@ -93,17 +131,47 @@ async function ceUpdateTextFromSelection() {
   ceRebuildWordPreview();
 }
 
+// Press-and-hold on a word then slide across others to hide/show a whole run at once.
+let ceWordDragging = false;
+let ceWordDragHide = true;   // true = dragging hides words, false = dragging un-hides
+let ceWordDragVisited = new Set();
+
+function ceApplyDragToToken(span) {
+  const idx = Number(span.dataset.wordIdx);
+  if (ceWordDragVisited.has(idx)) return;
+  ceWordDragVisited.add(idx);
+  if (ceWordDragHide) ceHiddenWords.add(idx); else ceHiddenWords.delete(idx);
+  // Re-render so consecutive hidden words regroup under one underline wrapper live.
+  ceRebuildWordPreview();
+}
+
 function ceRebuildWordPreview() {
   const text = document.getElementById('card-text').value;
   const preview = document.getElementById('card-word-preview');
   preview.innerHTML = renderWordsHtml(text, [...ceHiddenWords], true);
   preview.querySelectorAll('.word-token').forEach(span => {
-    span.addEventListener('click', () => {
+    span.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      ceWordDragging = true;
+      ceWordDragVisited = new Set();
       const idx = Number(span.dataset.wordIdx);
-      if (ceHiddenWords.has(idx)) { ceHiddenWords.delete(idx); span.classList.remove('word-hidden'); }
-      else { ceHiddenWords.add(idx); span.classList.add('word-hidden'); }
+      ceWordDragHide = !ceHiddenWords.has(idx);
+      ceApplyDragToToken(span);
     });
   });
+}
+
+function ceInitWordDragGlobalListeners() {
+  const preview = document.getElementById('card-word-preview');
+  preview.addEventListener('pointermove', (e) => {
+    if (!ceWordDragging) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el && el.classList && el.classList.contains('word-token') && preview.contains(el)) {
+      ceApplyDragToToken(el);
+    }
+  });
+  document.addEventListener('pointerup', () => { ceWordDragging = false; });
+  document.addEventListener('pointercancel', () => { ceWordDragging = false; });
 }
 
 function ceRenderTextSearchResults(results) {
@@ -133,11 +201,9 @@ function ceSelectFromTextSearch(surahNumber, ayahNumber) {
   const s = SURAHS[surahNumber - 1];
   document.getElementById('card-surah-search').value = `${surahNumber}. ${s.nameAr}`;
   const fromInput = document.getElementById('card-ayah-from-search');
-  const toInput = document.getElementById('card-ayah-to-search');
   fromInput.disabled = false;
-  toInput.disabled = false;
   fromInput.value = String(ayahNumber);
-  toInput.value = '';
+  ceUpdateRangeStepper();
 
   const text = QuranText.getAyahText(surahNumber, ayahNumber, null);
   document.getElementById('card-text').value = text;
@@ -166,22 +232,21 @@ function initCardEditor() {
   const surahResults = document.getElementById('card-surah-results');
   const fromInput = document.getElementById('card-ayah-from-search');
   const fromResults = document.getElementById('card-ayah-from-results');
-  const toInput = document.getElementById('card-ayah-to-search');
-  const toResults = document.getElementById('card-ayah-to-results');
   const textArea = document.getElementById('card-text');
   const textSearchInput = document.getElementById('card-text-search');
+
+  ceInitWordDragGlobalListeners();
 
   document.getElementById('new-card-btn').addEventListener('click', () => {
     ceResetState();
     surahInput.value = '';
     fromInput.value = '';
-    toInput.value = '';
     fromInput.disabled = true;
-    toInput.disabled = true;
     textArea.value = '';
     textSearchInput.value = '';
     document.getElementById('card-text-search-results').innerHTML = '';
     document.getElementById('card-word-preview').innerHTML = '';
+    ceUpdateRangeStepper();
     ceSetMode('search');
     QuranText.ensureLoaded().catch(() => showToast('تعذر تحميل بيانات نص القرآن'));
     openModal('card-modal');
@@ -207,35 +272,19 @@ function initCardEditor() {
   fromInput.addEventListener('input', () => {
     if (!ceSelectedSurah) return;
     ceAyahFromMatches = ceFilterAyahNumbers(ceSelectedSurah, fromInput.value);
-    ceRenderAyahResults('from');
+    ceRenderAyahResults();
     ceOpenResults(fromResults);
   });
   fromInput.addEventListener('focus', () => {
     if (!ceSelectedSurah) return;
     ceAyahFromMatches = ceFilterAyahNumbers(ceSelectedSurah, fromInput.value);
-    ceRenderAyahResults('from');
+    ceRenderAyahResults();
     ceOpenResults(fromResults);
   });
   fromInput.addEventListener('blur', () => setTimeout(() => ceCloseResults(fromResults), 150));
 
-  toInput.addEventListener('input', () => {
-    if (!ceSelectedSurah) return;
-    ceAyahToMatches = ceFilterAyahNumbers(ceSelectedSurah, toInput.value);
-    ceRenderAyahResults('to');
-    ceOpenResults(toResults);
-  });
-  toInput.addEventListener('focus', () => {
-    if (!ceSelectedSurah) return;
-    ceAyahToMatches = ceFilterAyahNumbers(ceSelectedSurah, toInput.value);
-    ceRenderAyahResults('to');
-    ceOpenResults(toResults);
-  });
-  toInput.addEventListener('blur', () => setTimeout(() => ceCloseResults(toResults), 150));
-
-  textArea.addEventListener('input', () => {
-    ceHiddenWords = new Set();
-    ceRebuildWordPreview();
-  });
+  document.getElementById('card-ayah-plus-btn').addEventListener('click', ceIncrementRange);
+  document.getElementById('card-ayah-minus-btn').addEventListener('click', ceDecrementRange);
 
   const runTextSearch = ceDebounce(async () => {
     const q = textSearchInput.value.trim();
@@ -249,10 +298,6 @@ function initCardEditor() {
     const text = textArea.value.trim();
     if (!ceSelectedSurah) { showToast('يرجى اختيار السورة'); return; }
     if (!ceSelectedAyahFrom) { showToast('يرجى اختيار رقم الآية'); return; }
-    if (ceSelectedAyahTo && ceSelectedAyahTo < ceSelectedAyahFrom) {
-      showToast('آية النهاية يجب أن تكون بعد آية البداية');
-      return;
-    }
     if (!text) { showToast('يرجى إدخال نص الآية'); return; }
 
     Flashcards.add({

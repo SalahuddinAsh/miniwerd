@@ -138,41 +138,6 @@ const Tracker = {
 
   loggedDays(t) {
     return new Set(t.log.map(e => e.date));
-  },
-
-  quranStreak(t) {
-    const logged = Tracker.loggedDays(t);
-    let day = todayDateOnly();
-    if (!logged.has(dateKey(day))) day = new Date(day.getTime() - 86400000);
-    let current = 0;
-    while (logged.has(dateKey(day))) { current++; day = new Date(day.getTime() - 86400000); }
-
-    const sortedDays = [...logged].sort();
-    let longest = sortedDays.length ? 1 : 0;
-    let run = 1;
-    for (let i = 1; i < sortedDays.length; i++) {
-      const diff = (parseDateKey(sortedDays[i]) - parseDateKey(sortedDays[i - 1])) / 86400000;
-      run = diff === 1 ? run + 1 : 1;
-      longest = Math.max(longest, run);
-    }
-    return { current, longest };
-  },
-
-  quizStreak() {
-    const testedSet = new Set(Store.getQuizTestedDates());
-    let day = todayDateOnly();
-    let current = 0;
-    while (testedSet.has(dateKey(day))) { current++; day = new Date(day.getTime() - 86400000); }
-
-    const sortedDays = [...testedSet].sort();
-    let longest = sortedDays.length ? 1 : 0;
-    let run = 1;
-    for (let i = 1; i < sortedDays.length; i++) {
-      const diff = (parseDateKey(sortedDays[i]) - parseDateKey(sortedDays[i - 1])) / 86400000;
-      run = diff === 1 ? run + 1 : 1;
-      longest = Math.max(longest, run);
-    }
-    return { current, longest };
   }
 };
 
@@ -185,7 +150,6 @@ function renderTrackingTab() {
   renderDailyTargetBox(t);
   renderProgressCard(t);
   renderHijriBox();
-  renderStreakCard(t);
   renderEntryGrid(t);
   renderCalendar(t);
   renderLogHistoryRecent(t);
@@ -236,19 +200,6 @@ function renderHijriBox() {
   document.getElementById('hijri-box').innerHTML = `
     <div class="hb-day">${h.day}</div>
     <div class="hb-month-year">${h.month} ${h.year} هـ</div>
-  `;
-}
-
-function renderStreakCard(t) {
-  const quran = Tracker.quranStreak(t);
-  const quiz = Tracker.quizStreak();
-  document.getElementById('streak-card').innerHTML = `
-    <div class="streak-row"><span>🕋 قراءة القرآن</span>
-      <span><span class="streak-chip">🔥 ${quran.current}</span><span class="streak-chip">🏆 ${quran.longest}</span></span>
-    </div>
-    <div class="streak-row"><span>🗂️ اختبار البطاقات</span>
-      <span><span class="streak-chip">🔥 ${quiz.current}</span><span class="streak-chip">🏆 ${quiz.longest}</span></span>
-    </div>
   `;
 }
 

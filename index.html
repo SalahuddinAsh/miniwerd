@@ -15,6 +15,10 @@
     <button class="tab-btn active" data-tab="tracking">التقدم والتقويم</button>
     <button class="tab-btn" data-tab="flashcards">البطاقات</button>
   </nav>
+  <div class="header-actions">
+    <button id="new-card-btn" class="icon-btn header-action-btn" title="بطاقة جديدة">➕</button>
+    <button id="start-quiz-btn" class="icon-btn header-action-btn" title="اختبار البطاقات">📝</button>
+  </div>
   <div class="backup-actions">
     <button id="export-backup-btn" class="icon-btn" title="تصدير نسخة احتياطية">⬇️ تصدير</button>
     <button id="import-backup-btn" class="icon-btn" title="استيراد نسخة احتياطية">⬆️ استيراد</button>
@@ -24,15 +28,12 @@
 
 <main id="tab-tracking" class="tab-panel active">
 
-  <section class="card row-cards">
+  <section class="row-cards">
     <div id="daily-target-box" class="daily-target-box"></div>
-    <div id="progress-card" class="progress-card"></div>
+    <div id="hijri-box" class="hijri-box"></div>
   </section>
 
-  <section class="card row-cards">
-    <div id="hijri-box" class="hijri-box"></div>
-    <div id="streak-card" class="streak-card"></div>
-  </section>
+  <section id="progress-card" class="card progress-card"></section>
 
   <section class="card entry-card">
     <div class="entry-header">
@@ -80,11 +81,6 @@
 
 <main id="tab-flashcards" class="tab-panel">
 
-  <section class="card flashcards-toolbar">
-    <button id="new-card-btn" class="primary-btn">+ بطاقة جديدة</button>
-    <button id="start-quiz-btn" class="primary-btn secondary">اختبار البطاقات</button>
-  </section>
-
   <section class="card flashcards-filters">
     <div class="segmented" id="cards-filter-segmented">
       <button class="seg-btn active" data-filter="all">الكل</button>
@@ -122,19 +118,18 @@
             <div id="card-surah-results" class="combo-results"></div>
           </div>
         </label>
-        <div class="ayah-range-row">
-          <label>من آية
-            <div class="combo">
-              <input type="text" id="card-ayah-from-search" placeholder="رقم الآية" autocomplete="off" disabled>
-              <div id="card-ayah-from-results" class="combo-results"></div>
-            </div>
-          </label>
-          <label>إلى آية (اختياري)
-            <div class="combo">
-              <input type="text" id="card-ayah-to-search" placeholder="رقم الآية" autocomplete="off" disabled>
-              <div id="card-ayah-to-results" class="combo-results"></div>
-            </div>
-          </label>
+        <label>من آية
+          <div class="combo">
+            <input type="text" id="card-ayah-from-search" placeholder="رقم الآية" autocomplete="off" disabled>
+            <div id="card-ayah-from-results" class="combo-results"></div>
+          </div>
+        </label>
+        <div class="ayah-range-stepper">
+          <span>النطاق: <span id="card-ayah-range-label">—</span></span>
+          <div class="stepper-buttons">
+            <button type="button" id="card-ayah-minus-btn" class="icon-btn stepper-btn" title="إزالة آية" disabled>−</button>
+            <button type="button" id="card-ayah-plus-btn" class="icon-btn stepper-btn" title="إضافة الآية التالية" disabled>+</button>
+          </div>
         </div>
       </div>
 
@@ -145,12 +140,10 @@
         <div id="card-text-search-results" class="search-results"></div>
       </div>
 
-      <label>نص الآية (يمكنك التعديل يدوياً)
-        <textarea id="card-text" rows="4" dir="rtl"></textarea>
-      </label>
+      <textarea id="card-text" rows="4" dir="rtl" style="display:none"></textarea>
 
       <div class="word-blur-section">
-        <div class="word-blur-header">اضغط على أي كلمة لإخفائها (تدريب على الحفظ)</div>
+        <div class="word-blur-header">نص الآية — اضغط أو اسحب على الكلمات لإخفائها (تدريب على الحفظ)</div>
         <div id="card-word-preview" class="word-preview"></div>
       </div>
 

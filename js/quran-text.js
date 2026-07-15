@@ -57,7 +57,10 @@ const QuranText = (() => {
   function getAyahText(surahNumber, ayahFrom, ayahTo) {
     const list = getSurahAyahs(surahNumber);
     const to = ayahTo || ayahFrom;
-    return list.filter(a => a.n >= ayahFrom && a.n <= to).map(a => a.text).join(' ');
+    return list
+      .filter(a => a.n >= ayahFrom && a.n <= to)
+      .map(a => `${a.text} ﴿${toArabicDigits(a.n)}﴾`) // ayah-end ornament: ﴿N﴾
+      .join(' ');
   }
 
   function search(query, limit) {
