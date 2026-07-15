@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>miniwerd</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <h1 class="app-title">miniwerd <span id="app-version" class="app-version"></span></h1>
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="tracking">التقدم والتقويم</button>
+    <button class="tab-btn" data-tab="flashcards">البطاقات</button>
+  </nav>
+  <div class="backup-actions">
+    <button id="export-backup-btn" class="icon-btn" title="تصدير نسخة احتياطية">⬇️ تصدير</button>
+    <button id="import-backup-btn" class="icon-btn" title="استيراد نسخة احتياطية">⬆️ استيراد</button>
+    <input type="file" id="import-backup-input" accept="application/json" style="display:none">
+  </div>
+</header>
+
+<main id="tab-tracking" class="tab-panel active">
+
+  <section class="card row-cards">
+    <div id="daily-target-box" class="daily-target-box"></div>
+    <div id="progress-card" class="progress-card"></div>
+  </section>
+
+  <section class="card row-cards">
+    <div id="hijri-box" class="hijri-box"></div>
+    <div id="streak-card" class="streak-card"></div>
+  </section>
+
+  <section class="card entry-card">
+    <div class="entry-header">
+      <h2>تسجيل قراءة جديدة</h2>
+      <button id="open-khatma-settings" class="icon-btn" title="إعدادات الختمة">⚙️</button>
+    </div>
+    <div class="segmented" id="entry-unit-segmented">
+      <button class="seg-btn active" data-unit="surah">سورة</button>
+      <button class="seg-btn" data-unit="juz">جزء</button>
+    </div>
+    <div id="entry-grid" class="entry-grid"></div>
+    <div class="entry-footer">
+      <label class="date-label">التاريخ:
+        <input type="date" id="entry-date">
+      </label>
+      <button id="entry-save-btn" class="primary-btn" disabled>إضافة إلى السجل</button>
+    </div>
+  </section>
+
+  <section class="card calendar-card">
+    <div class="calendar-header">
+      <button id="cal-prev" class="icon-btn">‹</button>
+      <div id="calendar-title" class="calendar-title"></div>
+      <button id="cal-next" class="icon-btn">›</button>
+    </div>
+    <div id="calendar-weekdays" class="calendar-weekdays"></div>
+    <div id="calendar-grid" class="calendar-grid"></div>
+    <div class="calendar-legend">
+      <span><i class="dot dot-both"></i> قرآن + بطاقات</span>
+      <span><i class="dot dot-quran"></i> قرآن</span>
+      <span><i class="dot dot-quiz"></i> بطاقات</span>
+      <span><i class="dot dot-none"></i> لا شيء</span>
+    </div>
+  </section>
+
+  <section class="card log-history-card">
+    <div class="log-history-header">
+      <h2>سجل القراءة</h2>
+      <button id="open-log-history" class="link-btn">عرض الكل</button>
+    </div>
+    <div id="log-history-recent" class="log-history-recent"></div>
+  </section>
+
+</main>
+
+<main id="tab-flashcards" class="tab-panel">
+
+  <section class="card flashcards-toolbar">
+    <button id="new-card-btn" class="primary-btn">+ بطاقة جديدة</button>
+    <button id="start-quiz-btn" class="primary-btn secondary">اختبار البطاقات</button>
+  </section>
+
+  <section class="card flashcards-filters">
+    <div class="segmented" id="cards-filter-segmented">
+      <button class="seg-btn active" data-filter="all">الكل</button>
+      <button class="seg-btn" data-filter="favorite">المفضلة</button>
+      <button class="seg-btn" data-filter="archived">الأرشيف</button>
+    </div>
+    <div class="segmented" id="cards-groupby-segmented">
+      <button class="seg-btn active" data-group="surah">تجميع بالسورة</button>
+      <button class="seg-btn" data-group="none">بدون تجميع</button>
+    </div>
+  </section>
+
+  <section id="flashcards-list" class="flashcards-list"></section>
+
+</main>
+
+<!-- New Flashcard Modal -->
+<div id="card-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>بطاقة جديدة</h2>
+      <button class="icon-btn modal-close" data-close="card-modal">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="segmented" id="card-mode-segmented">
+        <button class="seg-btn" data-mode="browse">اختيار بالسورة والآية</button>
+        <button class="seg-btn active" data-mode="search">بحث في نص الآيات</button>
+      </div>
+
+      <div id="card-browse-mode" style="display:none">
+        <label>السورة
+          <div class="combo">
+            <input type="text" id="card-surah-search" placeholder="اكتب اسم السورة..." autocomplete="off">
+            <div id="card-surah-results" class="combo-results"></div>
+          </div>
+        </label>
+        <div class="ayah-range-row">
+          <label>من آية
+            <div class="combo">
+              <input type="text" id="card-ayah-from-search" placeholder="رقم الآية" autocomplete="off" disabled>
+              <div id="card-ayah-from-results" class="combo-results"></div>
+            </div>
+          </label>
+          <label>إلى آية (اختياري)
+            <div class="combo">
+              <input type="text" id="card-ayah-to-search" placeholder="رقم الآية" autocomplete="off" disabled>
+              <div id="card-ayah-to-results" class="combo-results"></div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div id="card-search-mode">
+        <label>ابحث عن نص الآية
+          <input type="text" id="card-text-search" placeholder="اكتب جزءاً من نص الآية..." autocomplete="off">
+        </label>
+        <div id="card-text-search-results" class="search-results"></div>
+      </div>
+
+      <label>نص الآية (يمكنك التعديل يدوياً)
+        <textarea id="card-text" rows="4" dir="rtl"></textarea>
+      </label>
+
+      <div class="word-blur-section">
+        <div class="word-blur-header">اضغط على أي كلمة لإخفائها (تدريب على الحفظ)</div>
+        <div id="card-word-preview" class="word-preview"></div>
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button id="card-save-btn" class="primary-btn">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<!-- Khatma Settings Modal -->
+<div id="khatma-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>إعدادات الختمة</h2>
+      <button class="icon-btn modal-close" data-close="khatma-modal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="khatma-row">
+        <label>مدة الختمة (بالأيام)
+          <input type="number" id="khatma-duration" min="1">
+        </label>
+        <label>تاريخ البدء
+          <input type="date" id="khatma-start-date">
+        </label>
+      </div>
+      <div class="segmented" id="khatma-target-segmented">
+        <button class="seg-btn active" data-target="surah">تحديد بالسور</button>
+        <button class="seg-btn" data-target="juz">تحديد بالأجزاء</button>
+      </div>
+      <div id="khatma-target-grid" class="entry-grid"></div>
+      <div id="khatma-summary" class="khatma-summary"></div>
+      <div class="khatma-actions-row">
+        <button id="khatma-clear-btn" class="link-btn">مسح الكل</button>
+        <button id="khatma-new-round-btn" class="link-btn">بدء ختمة جديدة</button>
+      </div>
+      <details id="khatma-history-details">
+        <summary>سجل الختمات السابقة</summary>
+        <div id="khatma-history-list"></div>
+      </details>
+    </div>
+    <div class="modal-footer">
+      <button id="khatma-save-btn" class="primary-btn">حفظ</button>
+    </div>
+  </div>
+</div>
+
+<!-- Log History Modal -->
+<div id="log-history-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>سجل القراءة الكامل</h2>
+      <button class="icon-btn modal-close" data-close="log-history-modal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="log-history-full"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Quiz Setup Modal -->
+<div id="quiz-setup-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>إعداد الاختبار</h2>
+      <button class="icon-btn modal-close" data-close="quiz-setup-modal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="segmented" id="quiz-filter-segmented">
+        <button class="seg-btn active" data-filter="all">الكل</button>
+        <button class="seg-btn" data-filter="surah">حسب السورة</button>
+      </div>
+      <div id="quiz-filter-chips" class="chip-grid"></div>
+      <div class="quiz-count-row">
+        <div id="quiz-count-quick" class="quiz-count-quick"></div>
+        <input type="range" id="quiz-count-slider" min="1" value="10">
+        <div id="quiz-count-label" class="quiz-count-label"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button id="quiz-start-btn" class="primary-btn">ابدأ الاختبار</button>
+    </div>
+  </div>
+</div>
+
+<!-- Quiz Session Modal -->
+<div id="quiz-session-modal" class="modal-overlay">
+  <div class="modal quiz-modal">
+    <div class="modal-header">
+      <h2>اختبار البطاقات</h2>
+      <button class="icon-btn modal-close" data-close="quiz-session-modal">✕</button>
+    </div>
+    <div id="quiz-progress-bar" class="quiz-progress-bar"><div id="quiz-progress-fill" class="quiz-progress-fill"></div></div>
+    <div id="quiz-body" class="modal-body quiz-body"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="js/quran-data.js"></script>
+<script src="js/quran-text.js"></script>
+<script src="js/hijri.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/tracking.js"></script>
+<script src="js/flashcards.js"></script>
+<script src="js/card-editor.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
