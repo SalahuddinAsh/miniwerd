@@ -178,29 +178,54 @@ main.tab-panel.active {
   font-size: 0.8rem;
 }
 
+.progress-bar-wrap { position: relative; margin: 8px 0; }
+.progress-bar-wrap.has-marker { padding-top: 22px; }
+
 .progress-bar-track {
   background: var(--border);
   border-radius: 8px;
   height: 12px;
-  position: relative;
   overflow: hidden;
-  margin: 8px 0;
+  display: flex;
 }
 
 .progress-bar-fill {
   background: var(--primary);
   height: 100%;
-  border-radius: 8px;
   transition: width 0.3s;
 }
+.progress-bar-fill.today, .dot-today { background: color-mix(in srgb, var(--primary) 50%, var(--surface)); }
+.dot-before { background: var(--primary); }
 
-.pc-flag { font-size: 1rem; margin-inline-start: 6px; }
-.pc-flag.on { color: var(--success); }
-.pc-flag.off { color: var(--warn); }
+.pc-marker {
+  position: absolute;
+  bottom: -3px;
+  width: 2px;
+  height: 18px;
+  margin-inline-start: -1px;
+  background: var(--text);
+}
+.pc-marker span {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
 
-.pc-delta { font-size: 0.85rem; margin-top: 4px; }
-.pc-delta.ahead { color: var(--success); }
+.pc-delta { font-size: 0.85rem; margin-top: 8px; }
+.pc-delta.ahead, .pc-delta.onTime { color: var(--success); }
 .pc-delta.behind { color: var(--warn); }
+
+.pc-legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
 
 .pc-done-total { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
 

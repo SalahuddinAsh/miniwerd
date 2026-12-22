@@ -1,4 +1,4 @@
-// Reading progress tracker: log entries (by surah or juz), on-track/pace math, streaks,
+// Reading progress tracker: log entries (by surah or juz), pace math,
 // calendar, and khatma (target range + duration) settings. Ported from quran_tracker_cubit
 // and all_trackings_screen.dart, simplified to Surah + Juz units (no rub/raw-pages).
 
@@ -40,9 +40,10 @@ const Tracker = {
     return set;
   },
 
-  readPages(t) {
+  // Pages read up to and including `throughKey` (default today), so future-dated entries never count.
+  readPages(t, throughKey = dateKey(todayDateOnly())) {
     const set = new Set();
-    t.log.forEach(entry => entry.pages.forEach(p => set.add(p)));
+    t.log.forEach(entry => { if (entry.date <= throughKey) entry.pages.forEach(p => set.add(p)); });
     return set;
   },
 
@@ -79,61 +80,64 @@ const Tracker = {
     Tracker.save(t);
   },
 
+  // `today` = goal pages read for the first time today; `beforeToday` = everything earlier.
   progress(t) {
     const goalPages = Tracker.pagesForGoal(t.config);
-    const readPages = Tracker.readPages(t);
-    let done = 0;
-    goalPages.forEach(p => { if (readPages.has(p)) done++; });
+    const yesterday = todayDateOnly();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const readNow = Tracker.readPages(t);
+    const readBefore = Tracker.readPages(t, dateKey(yesterday));
+    let done = 0, beforeToday = 0;
+    goalPages.forEach(p => {
+      if (readNow.has(p)) done++;
+      if (readBefore.has(p)) beforeToday++;
+    });
     const total = goalPages.size;
-    return { done, total, fraction: total === 0 ? 0 : done / total };
+    return {
+      done, beforeToday, today: done - beforeToday, total,
+      complete: total > 0 && done === total,
+      fraction: total === 0 ? 0 : done / total
+    };
   },
 
+  // `remaining` counts today, so it is 1 on the last day and 0 or less once overdue.
   countdown(t) {
     if (!t.config.startDate || !t.config.durationDays) return null;
     const start = parseDateKey(t.config.startDate);
     const today = todayDateOnly();
     const elapsed = Math.round((today - start) / 86400000);
     const remaining = t.config.durationDays - elapsed;
-    return { elapsed, remaining, overdue: remaining < 0 };
+    return { elapsed, remaining, overdue: remaining <= 0, daysLate: Math.max(0, 1 - remaining) };
   },
 
-  isOnTrack(t) {
+  // Position against the original schedule, today's share included.
+  // status: 'ahead' | 'onTime' | 'today' (only today's share is left) | 'behind' (short from earlier days too)
+  schedule(t) {
     const cd = Tracker.countdown(t);
     const prog = Tracker.progress(t);
-    if (!cd || prog.total === 0 || !t.config.durationDays) return null;
-    const dailyPace = prog.total / t.config.durationDays;
-    const expectedSoFar = Math.min(prog.total, Math.max(0, cd.elapsed * dailyPace));
-    return prog.done >= expectedSoFar;
-  },
-
-  trackDelta(t) {
-    const cd = Tracker.countdown(t);
-    const prog = Tracker.progress(t);
-    if (!cd || prog.total === 0 || !t.config.durationDays) return null;
-    const dailyPace = prog.total / t.config.durationDays;
-    const expectedSoFar = Math.min(prog.total, Math.max(0, cd.elapsed * dailyPace));
-    if (prog.done >= expectedSoFar) {
-      return { pages: Math.floor(prog.done - expectedSoFar), isAhead: true };
+    if (!cd || prog.total === 0) return null;
+    const expectedAfter = days =>
+      Math.min(prog.total, Math.max(0, days * prog.total / t.config.durationDays));
+    const expectedTonight = expectedAfter(cd.elapsed + 1);
+    const diff = prog.done - expectedTonight;
+    let status, pages;
+    if (diff >= 0) {
+      pages = Math.floor(diff);
+      status = pages > 0 ? 'ahead' : 'onTime';
+    } else {
+      pages = Math.ceil(-diff);
+      status = prog.done >= expectedAfter(cd.elapsed) ? 'today' : 'behind';
     }
-    const neededByEndOfToday = (cd.elapsed + 1) * dailyPace;
-    let catchUp = Math.ceil(neededByEndOfToday - prog.done);
-    catchUp = Math.min(Math.max(catchUp, 1), Math.max(prog.total - prog.done, 1));
-    return { pages: catchUp, isAhead: false };
+    return { status, pages, expectedTonight };
   },
 
-  pacePerDay(t) {
-    const cd = Tracker.countdown(t);
-    const prog = Tracker.progress(t);
-    if (!cd || cd.remaining <= 0) return null;
-    return Math.ceil((prog.total - prog.done) / cd.remaining);
-  },
-
+  // Today's target is fixed at the start of the day, so it doesn't shrink as pages are logged.
   todayProgress(t) {
-    const goalPages = Tracker.pagesForGoal(t.config);
-    const todayKey = dateKey(todayDateOnly());
-    const todayPages = new Set();
-    t.log.filter(e => e.date === todayKey).forEach(e => e.pages.forEach(p => { if (goalPages.has(p)) todayPages.add(p); }));
-    return { done: todayPages.size, target: Tracker.pacePerDay(t) };
+    const prog = Tracker.progress(t);
+    const cd = Tracker.countdown(t);
+    if (!cd) return { done: prog.today, target: null };
+    const daysLeft = Math.min(t.config.durationDays, Math.max(1, cd.remaining));
+    return { done: prog.today, target: Math.ceil((prog.total - prog.beforeToday) / daysLeft) };
   },
 
   loggedDays(t) {
@@ -156,42 +160,71 @@ function renderTrackingTab() {
 }
 
 function renderDailyTargetBox(t) {
-  const today = Tracker.todayProgress(t);
+  const { done, target } = Tracker.todayProgress(t);
+  const complete = Tracker.progress(t).complete;
+  const reached = complete || (target !== null && done >= target);
   const box = document.getElementById('daily-target-box');
-  const target = today.target;
-  const done = target ? Math.min(today.done, target) : today.done;
-  box.classList.toggle('done', !!target && today.done >= target);
-  box.innerHTML = target
-    ? `<div class="dt-num">${done}/${target}</div><div class="dt-label">هدف اليوم (صفحات)</div>${today.done >= target ? '<div>✅</div>' : ''}`
-    : `<div class="dt-num">${today.done}</div><div class="dt-label">صفحات اليوم</div>`;
+  box.classList.toggle('done', reached);
+
+  if (complete) {
+    box.innerHTML = `<div class="dt-num">🎉</div><div class="dt-label">اكتملت الختمة</div>`;
+  } else if (target === null) {
+    box.innerHTML = `<div class="dt-num">${toArabicDigits(done)}</div><div class="dt-label">صفحات اليوم — حدّد مدة الختمة من ⚙️ ليظهر هدف يومي</div>`;
+  } else {
+    box.innerHTML = `
+      <div class="dt-num">${toArabicDigits(done)} من ${toArabicDigits(target)}</div>
+      <div class="dt-label">هدف اليوم (صفحات)</div>
+      <div class="dt-label">${reached ? '✅ تم هدف اليوم' : `باقي ${toArabicDigits(target - done)}`}</div>`;
+  }
+}
+
+function scheduleText({ status, pages }) {
+  const n = toArabicDigits(pages);
+  switch (status) {
+    case 'ahead': return `متقدم بـ ${n} صفحة عن موعد نهاية اليوم`;
+    case 'onTime': return 'على الموعد';
+    case 'today': return `باقي ${n} صفحة لتكون على الموعد بنهاية اليوم`;
+    default: return `متأخر — اقرأ ${n} صفحة لتلحق بالموعد بنهاية اليوم`;
+  }
 }
 
 function renderProgressCard(t) {
   const prog = Tracker.progress(t);
   const cd = Tracker.countdown(t);
-  const onTrack = Tracker.isOnTrack(t);
-  const delta = Tracker.trackDelta(t);
-  const pct = Math.round(prog.fraction * 100);
+  const sched = prog.complete ? null : Tracker.schedule(t);
+  const pct = n => prog.total ? n / prog.total * 100 : 0;
 
-  const chip = cd
-    ? (cd.overdue ? `<span class="pc-chip">متأخر ${Math.abs(cd.remaining)} يوم</span>` : `<span class="pc-chip">${cd.remaining} يوم متبقي</span>`)
-    : '';
+  let chip = '';
+  if (prog.complete) chip = '<span class="pc-chip">مكتملة</span>';
+  else if (cd) {
+    chip = `<span class="pc-chip">${cd.overdue
+      ? `متأخر ${toArabicDigits(cd.daysLate)} يوم`
+      : `${toArabicDigits(cd.remaining)} يوم متبقي`}</span>`;
+  }
 
-  const flag = onTrack === null ? '' :
-    `<span class="pc-flag ${onTrack ? 'on' : 'off'}" title="${onTrack ? 'على المسار الصحيح' : 'متأخر عن الجدول'}">🚩</span>`;
-
-  const deltaHtml = delta
-    ? `<div class="pc-delta ${delta.isAhead ? 'ahead' : 'behind'}">${delta.isAhead ? `متقدم بـ ${delta.pages} صفحة` : `اقرأ ${delta.pages} صفحة للعودة للوتيرة`}</div>`
+  const marker = sched
+    ? `<div class="pc-marker" style="inset-inline-start:${pct(sched.expectedTonight)}%" title="الموعد بنهاية اليوم: صفحة ${toArabicDigits(Math.ceil(sched.expectedTonight))}"><span>🚩</span></div>`
     : '';
 
   document.getElementById('progress-card').innerHTML = `
     <div class="pc-header">
-      <span class="pc-title">تقدم القراءة — ${pct}%</span>
+      <span class="pc-title">تقدم القراءة — ${toArabicDigits(Math.floor(pct(prog.done)))}٪</span>
       ${chip}
     </div>
-    <div class="progress-bar-track"><div class="progress-bar-fill" style="width:${pct}%"></div>${flag}</div>
-    ${deltaHtml}
-    <div class="pc-done-total">${prog.done} / ${prog.total} صفحة</div>
+    <div class="progress-bar-wrap ${sched ? 'has-marker' : ''}">
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" style="width:${pct(prog.beforeToday)}%"></div>
+        <div class="progress-bar-fill today" style="width:${pct(prog.today)}%"></div>
+      </div>
+      ${marker}
+    </div>
+    ${sched ? `<div class="pc-delta ${sched.status}">${scheduleText(sched)}</div>` : ''}
+    <div class="pc-done-total">${toArabicDigits(prog.done)} من ${toArabicDigits(prog.total)} صفحة</div>
+    <div class="pc-legend">
+      <span><i class="dot dot-before"></i> قبل اليوم: ${toArabicDigits(prog.beforeToday)}</span>
+      <span><i class="dot dot-today"></i> اليوم: ${toArabicDigits(prog.today)}</span>
+      ${sched ? '<span>🚩 الموعد بنهاية اليوم</span>' : ''}
+    </div>
   `;
 }
 
@@ -213,6 +246,15 @@ function effectiveUnitList(t, unit) {
   }
 }
 
+function updateEntrySaveBtn() {
+  document.getElementById('entry-save-btn').disabled = entrySelection.size === 0;
+}
+
+function resetEntryDate() {
+  const input = document.getElementById('entry-date');
+  input.max = input.value = dateKey(todayDateOnly());
+}
+
 function renderEntryGrid(t) {
   const readPages = Tracker.readPages(t);
   const grid = document.getElementById('entry-grid');
@@ -225,7 +267,7 @@ function renderEntryGrid(t) {
     const cls = frac >= 1 ? 'gc-full' : frac > 0 ? 'gc-partial' : '';
     const selected = entrySelection.has(num) ? 'gc-selected' : '';
     const label = entryUnit === 'surah' ? SURAHS[num - 1].nameAr : `الجزء ${toArabicDigits(num)}`;
-    const badge = frac >= 1 ? '✓' : frac > 0 ? `${Math.round(frac * 100)}%` : '';
+    const badge = frac >= 1 ? '✓' : frac > 0 ? `${toArabicDigits(Math.round(frac * 100))}٪` : '';
     return `<div class="grid-cell ${cls} ${selected}" data-unit-num="${num}">
       ${badge ? `<span class="gc-frac">${badge}</span>` : ''}${label}
     </div>`;
@@ -236,15 +278,25 @@ function renderEntryGrid(t) {
       const num = Number(el.dataset.unitNum);
       if (entrySelection.has(num)) entrySelection.delete(num); else entrySelection.add(num);
       el.classList.toggle('gc-selected');
-      document.getElementById('entry-save-btn').disabled = entrySelection.size === 0;
+      updateEntrySaveBtn();
     });
   });
 
-  document.getElementById('entry-save-btn').disabled = entrySelection.size === 0;
+  updateEntrySaveBtn();
 }
 
 function initEntryGrid() {
-  document.getElementById('entry-date').value = dateKey(todayDateOnly());
+  resetEntryDate();
+
+  // A page left open overnight would keep showing (and logging to) yesterday.
+  let renderedDay = dateKey(todayDateOnly());
+  document.addEventListener('visibilitychange', () => {
+    const today = dateKey(todayDateOnly());
+    if (document.hidden || today === renderedDay) return;
+    renderedDay = today;
+    resetEntryDate();
+    renderTrackingTab();
+  });
 
   document.querySelectorAll('#entry-unit-segmented .seg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -259,11 +311,14 @@ function initEntryGrid() {
   document.getElementById('entry-save-btn').addEventListener('click', () => {
     const dateVal = document.getElementById('entry-date').value;
     const date = dateVal ? parseDateKey(dateVal) : todayDateOnly();
+    if (date > todayDateOnly()) {
+      showToast('لا يمكن تسجيل قراءة بتاريخ لاحق');
+      return;
+    }
     entrySelection.forEach(num => Tracker.addEntry({ type: entryUnit, unitNumber: num, date }));
-    const count = entrySelection.size;
     entrySelection = new Set();
     renderTrackingTab();
-    showToast(`تمت إضافة ${count} إلى السجل`);
+    showToast('تمت الإضافة إلى السجل');
   });
 }
 
@@ -271,7 +326,7 @@ function renderCalendar(t) {
   const year = calendarViewDate.getFullYear();
   const month = calendarViewDate.getMonth();
   const monthNames = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-  document.getElementById('calendar-title').textContent = `${monthNames[month]} ${year}`;
+  document.getElementById('calendar-title').textContent = `${monthNames[month]} ${toArabicDigits(year)}`;
 
   const weekdayLabels = ['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
   document.getElementById('calendar-weekdays').innerHTML = weekdayLabels.map(d => `<div>${d}</div>`).join('');
@@ -331,7 +386,7 @@ function formatArabicDayLabel(date) {
   const weekdayNames = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const d = String(date.getDate()).padStart(2, '0');
   const m = String(date.getMonth() + 1).padStart(2, '0');
-  return `${weekdayNames[date.getDay()]} ${d}/${m}/${date.getFullYear()}`;
+  return `${weekdayNames[date.getDay()]} ${toArabicDigits(`${d}/${m}/${date.getFullYear()}`)}`;
 }
 
 function logChipHtml(entry) {
@@ -341,6 +396,7 @@ function logChipHtml(entry) {
 function wireLogChipDeletes(container) {
   container.querySelectorAll('[data-del-entry]').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (!confirm('حذف هذه القراءة من السجل؟')) return;
       Tracker.deleteEntry(btn.dataset.delEntry);
       renderTrackingTab();
       if (document.getElementById('log-history-modal').classList.contains('open')) renderLogHistoryFull();
@@ -360,7 +416,7 @@ function renderLogHistoryFull() {
   const container = document.getElementById('log-history-full');
   const byDay = {};
   t.log.forEach(e => { (byDay[e.date] ??= []).push(e); });
-  const days = Object.keys(byDay).sort().reverse().slice(0, 14);
+  const days = Object.keys(byDay).sort().reverse();
 
   if (days.length === 0) {
     container.innerHTML = `<div class="empty-state">لا يوجد سجل بعد</div>`;
